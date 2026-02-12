@@ -1,0 +1,9 @@
+{
+	"id": "remarkable-ocr",
+	"name": "Remarkable OCR",
+	"version": "1.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "Transcribe handwritten PDF notes from reMarkable tablet sync folder to Markdown using Claude's vision API.",
+	"author": "Ingo",
+	"isDesktopOnly": true
+}
