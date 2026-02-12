@@ -27,6 +27,10 @@ Changed files are detected automatically via mtime and file size comparison.
 3. Enable the plugin in Obsidian settings
 4. Set your Anthropic API key in the plugin settings
 
+## Development Note:
+
+This tool was co-authored with Claude Caude!
+
 ## Settings
 
 ### General
