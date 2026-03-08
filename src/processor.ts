@@ -1,6 +1,6 @@
 import { Notice, TFile } from "obsidian";
 import type RemarkableOcrPlugin from "./main";
-import { ProcessingResult, ProcessedFileState, PdfFileInfo, LogEntry, SkipReason } from "./types";
+import { ProcessingResult, ProcessedFileState, PdfFileInfo, LogEntry, SkipReason, ContentType, PluginData } from "./types";
 import { scanFolder, getChangedFiles } from "./scanner";
 import { processFile } from "./ocr-processor";
 import { updateMarkdownFile } from "./markdown-writer";
@@ -41,7 +41,6 @@ export async function processAll(
 		return result;
 	}
 
-	// Pre-compute folder map once if auto-filing is enabled
 	const folderMap = settings.enableAutoFiling
 		? generateFolderMap(plugin.app.vault, [settings.remarkableFolderPath])
 		: "";
@@ -106,7 +105,7 @@ export async function processAll(
 	await plugin.saveData({
 		settings: plugin.settings,
 		processedFiles: plugin.processedFiles,
-	});
+	} satisfies PluginData);
 
 	if (settings.logFolderPath) {
 		try {
@@ -118,7 +117,7 @@ export async function processAll(
 
 	const summary = `Remarkable OCR: Done. ${result.processed} processed, ${result.skipped} skipped, ${result.errors} errors.`;
 	new Notice(summary);
-	console.log(summary, {
+	console.debug(summary, {
 		inputTokens: result.totalInputTokens,
 		outputTokens: result.totalOutputTokens,
 	});
@@ -129,7 +128,7 @@ export async function processAll(
 interface SingleFileResult {
 	skipped: boolean;
 	skipReason?: SkipReason;
-	contentType?: string;
+	contentType?: ContentType;
 	filedTo?: string;
 	inputTokens: number;
 	outputTokens: number;
@@ -254,7 +253,7 @@ async function processSingleFile(
 				);
 				filedTo = filingFolder;
 				mdPath = newMdPath;
-				console.log(
+				console.debug(
 					`Remarkable OCR: Filed "${title}" to "${filingFolder}" (${filingResult.confidence}: ${filingResult.reasoning})`,
 				);
 			}

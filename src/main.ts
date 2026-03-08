@@ -1,4 +1,4 @@
-import { Plugin } from "obsidian";
+import { Plugin, TFile } from "obsidian";
 import {
 	RemarkableOcrSettings,
 	DEFAULT_SETTINGS,
@@ -11,30 +11,37 @@ import { processAll, processCurrentFile } from "./processor";
 export default class RemarkableOcrPlugin extends Plugin {
 	settings: RemarkableOcrSettings = DEFAULT_SETTINGS;
 	processedFiles: Record<string, ProcessedFileState> = {};
+	private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private processing = false;
 
 	async onload() {
 		await this.loadSettings();
 
 		this.addSettingTab(new RemarkableOcrSettingTab(this.app, this));
 
+		const statusBarItem = this.addStatusBarItem();
+		statusBarItem.addClass("mod-clickable");
+		statusBarItem.setText("OCR");
+		statusBarItem.addEventListener("click", () => { void processAll(this); });
+
 		this.addCommand({
 			id: "process-all",
 			name: "Process all new/changed PDFs",
-			callback: () => processAll(this),
+			callback: () => { void processAll(this); },
 		});
 
 		this.addCommand({
 			id: "process-current",
 			name: "Process current file's PDF",
-			callback: () => processCurrentFile(this),
+			callback: () => { void processCurrentFile(this); },
 		});
 
 		this.addCommand({
 			id: "reset-state",
 			name: "Reset processing state",
-			callback: async () => {
+			callback: () => {
 				this.processedFiles = {};
-				await this.saveData({
+				void this.saveData({
 					settings: this.settings,
 					processedFiles: {},
 				} satisfies PluginData);
@@ -42,11 +49,34 @@ export default class RemarkableOcrPlugin extends Plugin {
 		});
 
 		if (this.settings.autoProcessOnLoad) {
-			// Delay to let the vault fully load
-			this.app.workspace.onLayoutReady(() => {
-				processAll(this);
-			});
+			this.registerWatchEvents();
 		}
+	}
+
+	private registerWatchEvents() {
+		const folderPath = this.settings.remarkableFolderPath;
+		if (!folderPath) return;
+
+		const folderPrefix = folderPath.endsWith("/") ? folderPath : folderPath + "/";
+
+		const scheduleProcessing = (file: TFile) => {
+			if (!file.path.startsWith(folderPrefix)) return;
+			if (file.extension !== "pdf") return;
+			if (this.debounceTimer) clearTimeout(this.debounceTimer);
+			this.debounceTimer = setTimeout(() => {
+				if (!this.processing) {
+					this.processing = true;
+					void processAll(this).finally(() => { this.processing = false; });
+				}
+			}, 10_000);
+		};
+
+		this.registerEvent(this.app.vault.on("create", (file) => {
+			if (file instanceof TFile) scheduleProcessing(file);
+		}));
+		this.registerEvent(this.app.vault.on("modify", (file) => {
+			if (file instanceof TFile) scheduleProcessing(file);
+		}));
 	}
 
 	async loadSettings() {

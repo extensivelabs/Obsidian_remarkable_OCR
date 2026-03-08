@@ -8,7 +8,6 @@ export async function writeProcessingLog(
 ): Promise<void> {
 	if (!logFolder || entries.length === 0) return;
 
-	// Ensure the folder exists
 	const existing = vault.getAbstractFileByPath(logFolder);
 	if (!existing) {
 		await vault.createFolder(logFolder);

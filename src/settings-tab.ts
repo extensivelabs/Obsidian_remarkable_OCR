@@ -117,8 +117,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// --- Classification section ---
-		containerEl.createEl("h3", { text: "Classification" });
+		new Setting(containerEl).setName("Classification").setHeading();
 
 		new Setting(containerEl)
 			.setName("LLM pre-classification")
@@ -149,8 +148,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// --- Auto-Filing section ---
-		containerEl.createEl("h3", { text: "Auto-Filing" });
+		new Setting(containerEl).setName("Auto-filing").setHeading();
 
 		new Setting(containerEl)
 			.setName("Enable auto-filing")
@@ -193,8 +191,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// --- Logging section ---
-		containerEl.createEl("h3", { text: "Logging" });
+		new Setting(containerEl).setName("Logging").setHeading();
 
 		new Setting(containerEl)
 			.setName("Log folder")
@@ -212,21 +209,20 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// --- Actions section ---
-		containerEl.createEl("h3", { text: "Actions" });
+		new Setting(containerEl).setName("Actions").setHeading();
 
 		new Setting(containerEl)
 			.setName("Process now")
 			.setDesc("Scan the remarkable folder and process all new/changed PDFs.")
 			.addButton((button) =>
-				button.setButtonText("Process All").onClick(async () => {
+				button.setButtonText("Process all").onClick(async () => {
 					button.setDisabled(true);
 					button.setButtonText("Processing...");
 					try {
 						await processAll(this.plugin);
 					} finally {
 						button.setDisabled(false);
-						button.setButtonText("Process All");
+						button.setButtonText("Process all");
 						this.display();
 					}
 				}),
@@ -239,7 +235,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 			)
 			.addButton((button) =>
 				button
-					.setButtonText("Reset State")
+					.setButtonText("Reset state")
 					.setWarning()
 					.onClick(async () => {
 						this.plugin.processedFiles = {};
@@ -251,7 +247,6 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// Stats
 		const fileCount = Object.keys(this.plugin.processedFiles).length;
 		if (fileCount > 0) {
 			let totalInput = 0;
@@ -263,7 +258,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 				if (state.skipReason) skippedCount++;
 			}
 
-			containerEl.createEl("h3", { text: "Processing Stats" });
+			new Setting(containerEl).setName("Processing stats").setHeading();
 			containerEl.createEl("p", {
 				text: `Files processed: ${fileCount - skippedCount}`,
 			});

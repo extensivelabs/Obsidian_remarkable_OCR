@@ -24,7 +24,7 @@ export async function updateMarkdownFile(
 
 		let newBody = ocrContent;
 		if (shouldEmbed) {
-			const embedLink = buildEmbedLink(pdfPath, mdPath);
+			const embedLink = buildEmbedLink(pdfPath);
 			newBody = `${ocrContent}\n\n![[${embedLink}]]`;
 		}
 
@@ -42,7 +42,7 @@ export async function updateMarkdownFile(
 
 		let body = ocrContent;
 		if (shouldEmbed) {
-			const embedLink = buildEmbedLink(pdfPath, mdPath);
+			const embedLink = buildEmbedLink(pdfPath);
 			body = `${ocrContent}\n\n![[${embedLink}]]`;
 		}
 
@@ -56,7 +56,7 @@ function resolveEmbed(globalKeepEmbed: boolean, contentType: ContentType): boole
 	return contentType !== "text_only";
 }
 
-function buildEmbedLink(pdfPath: string, mdPath: string): string {
+function buildEmbedLink(pdfPath: string): string {
 	return pdfPath.split("/").pop() ?? pdfPath;
 }
 
@@ -81,7 +81,6 @@ export function parseFrontmatter(content: string): ParsedFile {
 		const key = line.slice(0, colonIdx).trim();
 		let value: unknown = line.slice(colonIdx + 1).trim();
 
-		// Basic YAML value parsing
 		if (value === "true") value = true;
 		else if (value === "false") value = false;
 		else if (value === "null" || value === "") value = null;
