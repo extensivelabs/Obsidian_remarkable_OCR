@@ -27,10 +27,6 @@ Changed files are detected automatically via mtime and file size comparison.
 3. Enable the plugin in Obsidian settings
 4. Set your Anthropic API key in the plugin settings
 
-## Development Note:
-
-This tool was co-authored with Claude Caude!
-
 ## Settings
 
 ### General
@@ -38,11 +34,11 @@ This tool was co-authored with Claude Caude!
 | Setting | Default | Description |
 |---------|---------|-------------|
 | Anthropic API key | — | Your Anthropic API key |
-| OCR model | Claude Sonnet 4.5 | Model for transcription |
+| OCR model | Claude Sonnet 4.6 | Model for transcription; loaded from Anthropic when available |
 | Remarkable folder path | `3 - Ressources/remarkable` | Vault-relative path to the Slate sync folder |
 | Exclude folders | — | Comma-separated folder paths to skip (e.g. archive subfolders) |
 | Max PDF size (KB) | 2048 | PDFs larger than this are skipped |
-| Keep PDF embed | on | Keep `![[file.pdf]]` embed in transcribed notes (removed automatically for text-only content) |
+| PDF embed mode | Smart | `never`, `smart`, or `always` control whether the original PDF is embedded at the bottom |
 | Auto-process on load | off | Run processing when the plugin loads |
 
 ### Classification
@@ -50,14 +46,14 @@ This tool was co-authored with Claude Caude!
 | Setting | Default | Description |
 |---------|---------|-------------|
 | LLM pre-classification | off | Use an LLM to filter non-handwritten PDFs before OCR |
-| Classification model | Claude Haiku 4.5 | Cheaper model recommended for classification |
+| Classification model | Claude Haiku 4.5 | Cheaper model recommended for classification; loaded from Anthropic when available |
 
 ### Auto-Filing
 
 | Setting | Default | Description |
 |---------|---------|-------------|
 | Enable auto-filing | off | Move transcribed notes to appropriate vault folders |
-| Filing model | Claude Haiku 4.5 | Model for folder classification |
+| Filing model | Claude Haiku 4.5 | Model for folder classification; loaded from Anthropic when available |
 | Default filing folder | `0 - Inbox` | Fallback when auto-filing confidence is low |
 
 ### Logging
@@ -76,9 +72,9 @@ This tool was co-authored with Claude Caude!
 
 The OCR model classifies each note as:
 
-- `text_only` — All content is text; PDF embed is removed even if "Keep PDF embed" is on
-- `contains_diagrams` — Visual content that Markdown can't represent; PDF embed kept
-- `mixed` — Both text and diagrams; PDF embed kept
+- `text_only` — All content is text; `smart` mode removes the PDF embed
+- `contains_diagrams` — Visual content that Markdown can't represent; `smart` and `always` keep the embed
+- `mixed` — Both text and diagrams; `smart` and `always` keep the embed
 
 ## Processing log
 

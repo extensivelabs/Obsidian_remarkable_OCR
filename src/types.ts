@@ -1,8 +1,10 @@
+export type PdfEmbedMode = "never" | "smart" | "always";
+
 export interface RemarkableOcrSettings {
 	anthropicApiKey: string;
 	model: string;
 	remarkableFolderPath: string;
-	keepPdfEmbed: boolean;
+	pdfEmbedMode: PdfEmbedMode;
 	autoProcessOnLoad: boolean;
 	maxPdfSizeKb: number;
 	excludeFolders: string[];
@@ -16,9 +18,9 @@ export interface RemarkableOcrSettings {
 
 export const DEFAULT_SETTINGS: RemarkableOcrSettings = {
 	anthropicApiKey: "",
-	model: "claude-sonnet-4-5",
+	model: "claude-sonnet-4-6",
 	remarkableFolderPath: "3 - Ressources/remarkable",
-	keepPdfEmbed: true,
+	pdfEmbedMode: "smart",
 	autoProcessOnLoad: false,
 	maxPdfSizeKb: 2048,
 	excludeFolders: [],

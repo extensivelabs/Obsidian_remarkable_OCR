@@ -1,9 +1,13 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
+import { FALLBACK_MODELS, fetchAvailableModels, type ModelOption } from "./models";
 import type RemarkableOcrPlugin from "./main";
 import { processAll } from "./processor";
+import type { PdfEmbedMode } from "./types";
 
 export class RemarkableOcrSettingTab extends PluginSettingTab {
 	plugin: RemarkableOcrPlugin;
+	private lastFetchedWithKey: string | null = null;
+	private apiKeyFetchTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(app: App, plugin: RemarkableOcrPlugin) {
 		super(app, plugin);
@@ -23,24 +27,29 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.anthropicApiKey)
 					.then((t) => (t.inputEl.type = "password"))
 					.onChange(async (value) => {
+						const keyChanged = value !== this.plugin.settings.anthropicApiKey;
+						if (value !== this.plugin.settings.anthropicApiKey) {
+							this.plugin.cachedModels = null;
+							this.lastFetchedWithKey = null;
+						}
 						this.plugin.settings.anthropicApiKey = value;
 						await this.plugin.saveSettings();
+						if (keyChanged) {
+							this.scheduleModelRefresh();
+						}
 					}),
 			);
 
-		new Setting(containerEl)
-			.setName("OCR model")
-			.setDesc("Claude model to use for transcription.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("claude-sonnet-4-5", "Claude Sonnet 4.5")
-					.addOption("claude-haiku-4-5", "Claude Haiku 4.5")
-					.setValue(this.plugin.settings.model)
-					.onChange(async (value) => {
-						this.plugin.settings.model = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+		this.addModelDropdown(
+			new Setting(containerEl)
+				.setName("OCR model")
+				.setDesc("Claude model to use for transcription."),
+			this.plugin.settings.model,
+			async (value) => {
+				this.plugin.settings.model = value;
+				await this.plugin.saveSettings();
+			},
+		);
 
 		new Setting(containerEl)
 			.setName("Remarkable folder path")
@@ -91,16 +100,19 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Keep PDF embed")
+			.setName("PDF embed mode")
 			.setDesc(
-				"Keep the ![[pdf]] embed at the top of transcribed files. " +
-				"When enabled, text-only notes (no diagrams) will still have embeds removed automatically.",
+				"Controls when the original PDF is embedded at the bottom of transcribed notes. " +
+				"Smart mode omits the embed when all content is text-only.",
 			)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.keepPdfEmbed)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("smart", "Smart (omit for text-only)")
+					.addOption("always", "Always keep")
+					.addOption("never", "Never include")
+					.setValue(this.plugin.settings.pdfEmbedMode)
 					.onChange(async (value) => {
-						this.plugin.settings.keepPdfEmbed = value;
+						this.plugin.settings.pdfEmbedMode = value as PdfEmbedMode;
 						await this.plugin.saveSettings();
 					}),
 			);
@@ -134,19 +146,16 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		new Setting(containerEl)
-			.setName("Classification model")
-			.setDesc("Model used for pre-OCR classification (cheaper model recommended).")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("claude-haiku-4-5", "Claude Haiku 4.5")
-					.addOption("claude-sonnet-4-5", "Claude Sonnet 4.5")
-					.setValue(this.plugin.settings.classificationModel)
-					.onChange(async (value) => {
-						this.plugin.settings.classificationModel = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+		this.addModelDropdown(
+			new Setting(containerEl)
+				.setName("Classification model")
+				.setDesc("Model used for pre-OCR classification (cheaper model recommended)."),
+			this.plugin.settings.classificationModel,
+			async (value) => {
+				this.plugin.settings.classificationModel = value;
+				await this.plugin.saveSettings();
+			},
+		);
 
 		new Setting(containerEl).setName("Auto-filing").setHeading();
 
@@ -164,19 +173,16 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		new Setting(containerEl)
-			.setName("Filing model")
-			.setDesc("Model used for auto-filing classification.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("claude-haiku-4-5", "Claude Haiku 4.5")
-					.addOption("claude-sonnet-4-5", "Claude Sonnet 4.5")
-					.setValue(this.plugin.settings.filingModel)
-					.onChange(async (value) => {
-						this.plugin.settings.filingModel = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+		this.addModelDropdown(
+			new Setting(containerEl)
+				.setName("Filing model")
+				.setDesc("Model used for auto-filing classification."),
+			this.plugin.settings.filingModel,
+			async (value) => {
+				this.plugin.settings.filingModel = value;
+				await this.plugin.saveSettings();
+			},
+		);
 
 		new Setting(containerEl)
 			.setName("Default filing folder")
@@ -230,9 +236,7 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Reset processing state")
-			.setDesc(
-				"Clear all processing state. Next run will re-process all PDFs.",
-			)
+			.setDesc("Clear all processing state. Next run will re-process all PDFs.")
 			.addButton((button) =>
 				button
 					.setButtonText("Reset state")
@@ -272,5 +276,60 @@ export class RemarkableOcrSettingTab extends PluginSettingTab {
 				text: `Total output tokens: ${totalOutput.toLocaleString()}`,
 			});
 		}
+
+		this.fetchModelsIfNeeded();
+	}
+
+	private addModelDropdown(
+		setting: Setting,
+		currentValue: string,
+		onChange: (value: string) => Promise<void>,
+	): void {
+		setting.addDropdown((dropdown) => {
+			for (const model of this.getModelOptions(currentValue)) {
+				dropdown.addOption(model.id, model.name);
+			}
+
+			dropdown.setValue(currentValue).onChange(async (value) => {
+				await onChange(value);
+			});
+		});
+	}
+
+	private getModelOptions(currentValue: string): ModelOption[] {
+		const models = this.plugin.cachedModels ?? FALLBACK_MODELS;
+
+		if (!currentValue || models.some((model) => model.id === currentValue)) {
+			return models;
+		}
+
+		return [...models, { id: currentValue, name: currentValue }];
+	}
+
+	private fetchModelsIfNeeded(): void {
+		const apiKey = this.plugin.settings.anthropicApiKey;
+		if (!apiKey || apiKey === this.lastFetchedWithKey) return;
+
+		this.lastFetchedWithKey = apiKey;
+		void fetchAvailableModels(apiKey).then((models) => {
+			this.plugin.cachedModels = models;
+			this.display();
+		});
+	}
+
+	private scheduleModelRefresh(): void {
+		if (this.apiKeyFetchTimer) {
+			clearTimeout(this.apiKeyFetchTimer);
+		}
+
+		this.apiKeyFetchTimer = setTimeout(() => {
+			this.apiKeyFetchTimer = null;
+			if (!this.plugin.settings.anthropicApiKey) {
+				this.display();
+				return;
+			}
+
+			this.fetchModelsIfNeeded();
+		}, 300);
 	}
 }

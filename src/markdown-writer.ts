@@ -1,5 +1,5 @@
 import { Vault, TFile } from "obsidian";
-import { ContentType, RemarkableOcrSettings } from "./types";
+import { ContentType, PdfEmbedMode, RemarkableOcrSettings } from "./types";
 
 export async function updateMarkdownFile(
 	vault: Vault,
@@ -11,7 +11,7 @@ export async function updateMarkdownFile(
 ): Promise<void> {
 	const file = vault.getAbstractFileByPath(mdPath);
 	const now = new Date().toISOString().split("T")[0];
-	const shouldEmbed = resolveEmbed(settings.keepPdfEmbed, contentType);
+	const shouldEmbed = resolveEmbed(settings.pdfEmbedMode, contentType);
 
 	if (file instanceof TFile) {
 		const existing = await vault.read(file);
@@ -51,8 +51,9 @@ export async function updateMarkdownFile(
 	}
 }
 
-function resolveEmbed(globalKeepEmbed: boolean, contentType: ContentType): boolean {
-	if (!globalKeepEmbed) return false;
+function resolveEmbed(mode: PdfEmbedMode, contentType: ContentType): boolean {
+	if (mode === "never") return false;
+	if (mode === "always") return true;
 	return contentType !== "text_only";
 }
 
